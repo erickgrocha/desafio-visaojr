@@ -1,4 +1,7 @@
-// Regras do cadastro: funções puras, sem React, fáceis de testar e reaproveitar.
+// Regras do cadastro e do login (sem React) e o envio para o backend.
+
+import { api } from "../../api";
+import type { Cliente } from "./useSessao";
 
 export type DadosCadastro = {
     nome: string;
@@ -102,26 +105,15 @@ export function validarLogin(dados: DadosLogin): ErrosLogin {
     return erros;
 }
 
-/**
- * Ponto único de envio do login.
- * Por enquanto só simula sucesso depois de ~500 ms.
- * A chamada ao servidor (POST /api/login) entra aqui depois, sem precisar
- * mexer no modal. Nunca registrar a senha em log.
- */
-export async function enviarLogin(dados: DadosLogin): Promise<void> {
-    void dados; // ainda sem servidor: os dados serão o corpo da requisição
-    await new Promise((resolve) => setTimeout(resolve, 500));
+/** POST /api/login. Devolve o cliente; senha errada vira erro com a mensagem do servidor. */
+export function enviarLogin(dados: DadosLogin): Promise<Cliente> {
+    return api<Cliente>("/login", { metodo: "POST", corpo: dados });
 }
 
 // ---------- Envio do cadastro ----------
 
-/**
- * Ponto único de envio do cadastro.
- * Por enquanto só simula sucesso depois de ~500 ms.
- * A chamada ao servidor entra aqui depois (ex.: fetch POST com os dados no corpo),
- * sem precisar mexer no modal. Nunca registrar a senha em log.
- */
-export async function enviarCadastro(dados: DadosCadastro): Promise<void> {
-    void dados; // ainda sem servidor: os dados serão o corpo da requisição
-    await new Promise((resolve) => setTimeout(resolve, 500));
+/** POST /api/clientes. A confirmação de senha só existe na tela e não é enviada. */
+export function enviarCadastro(dados: DadosCadastro): Promise<Cliente> {
+    const { nome, email, cpf, senha } = dados;
+    return api<Cliente>("/clientes", { metodo: "POST", corpo: { nome, email, cpf, senha } });
 }

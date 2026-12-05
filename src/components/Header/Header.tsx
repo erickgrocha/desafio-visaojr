@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useTheme } from "../../hooks/useTheme";
 import { Button } from "../Button/Button";
 import { ContaModal } from "../Cadastro/ContaModal";
+import { primeiroNome, useSessao } from "../Cadastro/useSessao";
 import { CarrinhoDrawer } from "../Carrinho/CarrinhoDrawer";
 import { IconeCarrinho } from "../Carrinho/IconeCarrinho";
 import { useCarrinho } from "../Carrinho/useCarrinho";
@@ -98,9 +99,69 @@ function SearchField() {
     );
 }
 
+// Logado: o botão mostra o primeiro nome e abre um menu pequeno (Minha conta / Sair).
+function MenuConta({ nome, onSair }: { nome: string; onSair: () => void }) {
+    const [aberto, setAberto] = useState(false);
+    const caixaRef = useRef<HTMLDivElement>(null);
+    const botaoRef = useRef<HTMLButtonElement>(null);
+    const menuId = useId();
+
+    useEffect(() => {
+        if (!aberto) return;
+        function cliqueFora(e: MouseEvent) {
+            if (!caixaRef.current?.contains(e.target as Node)) setAberto(false);
+        }
+        function tecla(e: KeyboardEvent) {
+            if (e.key === "Escape") {
+                setAberto(false);
+                botaoRef.current?.focus();
+            }
+        }
+        document.addEventListener("mousedown", cliqueFora);
+        document.addEventListener("keydown", tecla);
+        return () => {
+            document.removeEventListener("mousedown", cliqueFora);
+            document.removeEventListener("keydown", tecla);
+        };
+    }, [aberto]);
+
+    return (
+        <div ref={caixaRef} className={styles.conta}>
+            <button
+                ref={botaoRef}
+                type="button"
+                className={styles.contaBtn}
+                aria-label={`Conta de ${nome}`}
+                aria-expanded={aberto}
+                aria-controls={menuId}
+                onClick={() => setAberto((a) => !a)}
+            >
+                <PersonIcon />
+                <span className={styles.contaNome}>{nome}</span>
+            </button>
+            {aberto && (
+                <div id={menuId} className={styles.contaMenu}>
+                    <Link to="/minha-conta" className={styles.contaItem} onClick={() => setAberto(false)}>
+                        Minha conta
+                    </Link>
+                    <button
+                        type="button"
+                        className={styles.contaItem}
+                        onClick={() => {
+                            setAberto(false);
+                            onSair();
+                        }}
+                    >
+                        Sair
+                    </button>
+                </div>
+            )}
+        </div>
+    );
+}
+
 export function Header() {
     const [menuOpen, setMenuOpen] = useState(false);
-    const [cadastroOpen, setCadastroOpen] = useState(false);
     const [carrinhoOpen, setCarrinhoOpen] = useState(false);
     const closeMenu = () => setMenuOpen(false);
     const { isDark, toggleTheme } = useTheme();
@@ -109,6 +170,7 @@ export function Header() {
     const links = isHome ? homeLinks : innerLinks;
     const themeLabel = isDark ? "Ativar modo claro" : "Ativar modo escuro";
     const { totalItens } = useCarrinho();
+    const { cliente, sair, contaAberta, abrirConta, fecharConta } = useSessao();
     const carrinhoLabel =
         totalItens === 0 ? "Carrinho, vazio" : `Carrinho, ${totalItens} ${totalItens === 1 ? "item" : "itens"}`;
 
@@ -140,15 +202,19 @@ export function Header() {
                         >
                             {isDark ? <SunIcon /> : <MoonIcon />}
                         </Button>
-                        <Button
-                            variant="secondary"
-                            className={styles.iconBtn}
-                            aria-label="Conta"
-                            aria-haspopup="dialog"
-                            onClick={() => setCadastroOpen(true)}
-                        >
-                            <PersonIcon />
-                        </Button>
+                        {cliente ? (
+                            <MenuConta nome={primeiroNome(cliente.nome)} onSair={sair} />
+                        ) : (
+                            <Button
+                                variant="secondary"
+                                className={styles.iconBtn}
+                                aria-label="Entrar ou criar conta"
+                                aria-haspopup="dialog"
+                                onClick={abrirConta}
+                            >
+                                <PersonIcon />
+                            </Button>
+                        )}
                         <Button
                             variant="secondary"
                             className={`${styles.iconBtn} ${styles.cartBtn}`}
@@ -194,7 +260,7 @@ export function Header() {
                 )}
             </header>
 
-            <ContaModal open={cadastroOpen} onClose={() => setCadastroOpen(false)} />
+            <ContaModal open={contaAberta} onClose={fecharConta} />
             <CarrinhoDrawer open={carrinhoOpen} onClose={() => setCarrinhoOpen(false)} />
 
             {isHome && (
