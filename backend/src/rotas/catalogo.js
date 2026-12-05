@@ -132,4 +132,160 @@ router.get('/jogos/:slug', async (req, res) => {
   })
 })
 
+// ---------------------------------------------------------------------
+// CONSOLES
+// ---------------------------------------------------------------------
+
+// GET /api/consoles — lista de consoles.
+router.get('/consoles', async (req, res) => {
+  // produto JOIN console: só os produtos que são consoles.
+  // O console tem um preço só (coluna dele), diferente do jogo.
+  // JOIN plataforma: traz o nome da plataforma a que o console pertence.
+  const { rows } = await pool.query(`
+    SELECT  p.id,
+            p.nome,
+            p.slug,
+            c.fabricante,
+            c.tipo,
+            c.geracao,
+            c.imagem,
+            c.preco::float8    AS preco,
+            c.desconto::float8 AS desconto,
+            ROUND(c.preco * (1 - COALESCE(c.desconto, 0) / 100), 2)::float8 AS preco_final,
+            pl.nome AS plataforma
+    FROM    produto p
+    JOIN    console c     ON c.id  = p.id
+    JOIN    plataforma pl ON pl.id = c.plataforma_id
+    ORDER BY p.nome
+  `)
+  res.json(rows)
+})
+
+// GET /api/consoles/:slug — detalhe de um console.
+router.get('/consoles/:slug', async (req, res) => {
+  // Mesma consulta da lista, filtrando pelo slug da URL.
+  const { rows } = await pool.query(`
+    SELECT  p.id,
+            p.nome,
+            p.slug,
+            c.fabricante,
+            c.tipo,
+            c.geracao,
+            c.imagem,
+            c.preco::float8    AS preco,
+            c.desconto::float8 AS desconto,
+            ROUND(c.preco * (1 - COALESCE(c.desconto, 0) / 100), 2)::float8 AS preco_final,
+            pl.nome AS plataforma
+    FROM    produto p
+    JOIN    console c     ON c.id  = p.id
+    JOIN    plataforma pl ON pl.id = c.plataforma_id
+    WHERE   p.slug = $1
+  `, [req.params.slug])
+
+  if (rows.length === 0) {
+    return res.status(404).json({ erro: 'Console não encontrado' })
+  }
+  res.json(rows[0])
+})
+
+// ---------------------------------------------------------------------
+// DIRETORES
+// ---------------------------------------------------------------------
+
+// GET /api/diretores — lista de diretores com o estúdio de cada um.
+router.get('/diretores', async (req, res) => {
+  const { rows } = await pool.query(`
+    SELECT  d.id,
+            d.nome,
+            d.slug,
+            d.foto,
+            e.nome AS estudio
+    FROM    diretor d
+    JOIN    estudio e ON e.id = d.estudio_id
+    ORDER BY d.nome
+  `)
+  res.json(rows)
+})
+
+// GET /api/diretores/:slug — um diretor e os jogos que ele dirigiu.
+router.get('/diretores/:slug', async (req, res) => {
+  // 1) O diretor (mesma consulta da lista, filtrando pelo slug).
+  const { rows } = await pool.query(`
+    SELECT  d.id,
+            d.nome,
+            d.slug,
+            d.foto,
+            e.nome AS estudio
+    FROM    diretor d
+    JOIN    estudio e ON e.id = d.estudio_id
+    WHERE   d.slug = $1
+  `, [req.params.slug])
+
+  if (rows.length === 0) {
+    return res.status(404).json({ erro: 'Diretor não encontrado' })
+  }
+  const diretor = rows[0]
+
+  // 2) Jogos do diretor: mesma consulta de GET /api/jogos (menor preço e
+  //    primeira imagem), só que filtrando pela FK jogo.diretor_id.
+  const jogos = await pool.query(`
+    SELECT  p.id,
+            p.nome,
+            p.slug,
+            ROUND(MIN(jp.preco * (1 - COALESCE(jp.desconto, 0) / 100)), 2)::float8 AS preco_final,
+            (SELECT m.url
+               FROM midia m
+              WHERE m.jogo_id = p.id AND m.tipo = 'imagem'
+              ORDER BY m.ordem
+              LIMIT 1) AS imagem
+    FROM    produto p
+    JOIN    jogo j                 ON j.id = p.id
+    LEFT JOIN jogo_plataforma jp   ON jp.jogo_id = j.id
+    WHERE   j.diretor_id = $1
+    GROUP BY p.id, p.nome, p.slug
+    ORDER BY p.nome
+  `, [diretor.id])
+
+  res.json({ ...diretor, jogos: jogos.rows })
+})
+
+// ---------------------------------------------------------------------
+// BUSCA
+// ---------------------------------------------------------------------
+
+// GET /api/busca?q=texto — produtos (jogos e consoles) cujo nome contém o texto.
+router.get('/busca', async (req, res) => {
+  const texto = String(req.query.q ?? '').trim()
+
+  // Busca vazia: não vai ao banco, devolve lista vazia.
+  if (texto === '') {
+    return res.json([])
+  }
+
+  // No LIKE/ILIKE, % e _ são curingas. Colocamos uma \ antes deles (e da
+  // própria \) para que, se o usuário digitar "%", ele seja procurado como texto.
+  const escapado = texto.replace(/[\\%_]/g, '\\$&')
+
+  // ILIKE = LIKE sem diferenciar maiúsculas de minúsculas.
+  // '%' antes e depois = "contém o texto em qualquer posição".
+  // LEFT JOIN jogo / console: o produto é sempre um dos dois (especialização);
+  //   o CASE olha qual dos dois JOINs encontrou a linha para dizer o tipo.
+  const { rows } = await pool.query(`
+    SELECT  p.id,
+            p.nome,
+            p.slug,
+            CASE
+              WHEN j.id IS NOT NULL THEN 'jogo'
+              WHEN c.id IS NOT NULL THEN 'console'
+            END AS tipo
+    FROM    produto p
+    LEFT JOIN jogo j    ON j.id = p.id
+    LEFT JOIN console c ON c.id = p.id
+    WHERE   p.nome ILIKE $1
+    ORDER BY p.nome
+  `, ['%' + escapado + '%'])
+
+  res.json(rows)
+})
+
 export default router
