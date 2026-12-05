@@ -1,4 +1,7 @@
+import { useState } from "react";
+import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { api } from "../api";
 import { Button } from "./Button/Button";
 import "./footer.css";
 
@@ -29,6 +32,71 @@ function WhatsAppIcon() {
             <path d="M4 20l1.4-4.2A8 8 0 1 1 8.5 19z" />
             <path d="M9 9.5c0 3 2.5 5.5 5.5 5.5" />
         </svg>
+    );
+}
+
+type Aviso = { tipo: "sucesso" | "erro"; texto: string } | null;
+
+function FormContato() {
+    const [nome, setNome] = useState("");
+    const [mensagem, setMensagem] = useState("");
+    const [enviando, setEnviando] = useState(false);
+    const [aviso, setAviso] = useState<Aviso>(null);
+
+    async function enviar(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        if (enviando) return;
+        if (nome.trim() === "" || mensagem.trim() === "") {
+            setAviso({ tipo: "erro", texto: "Preencha seu nome e a mensagem." });
+            return;
+        }
+
+        setEnviando(true);
+        setAviso(null);
+        try {
+            await api("/contato", { metodo: "POST", corpo: { nome, comentario: mensagem } });
+            setNome("");
+            setMensagem("");
+            setAviso({ tipo: "sucesso", texto: "Mensagem enviada! Obrigado pelo contato." });
+        } catch (err) {
+            setAviso({ tipo: "erro", texto: err instanceof Error ? err.message : "Não foi possível enviar." });
+        } finally {
+            setEnviando(false);
+        }
+    }
+
+    return (
+        <form className="footer-form" noValidate onSubmit={enviar}>
+            <h3>DEIXE SEU COMENTÁRIO</h3>
+            <label>
+                Seu nome
+                <input
+                    className="footer-field"
+                    type="text"
+                    maxLength={120}
+                    value={nome}
+                    onChange={(e) => setNome(e.target.value)}
+                    disabled={enviando}
+                />
+            </label>
+            <label>
+                Mensagem
+                <textarea
+                    className="footer-field footer-textarea"
+                    rows={3}
+                    value={mensagem}
+                    onChange={(e) => setMensagem(e.target.value)}
+                    disabled={enviando}
+                />
+            </label>
+            <Button type="submit" variant="accent" className="footer-send" disabled={enviando}>
+                {enviando ? "Enviando..." : "Enviar para o Mayk"}
+            </Button>
+            {/* role="status" faz o leitor de tela anunciar o resultado */}
+            <p className={`footer-aviso ${aviso ? `footer-aviso-${aviso.tipo}` : ""}`} role="status">
+                {aviso?.texto}
+            </p>
+        </form>
     );
 }
 
@@ -79,24 +147,7 @@ export function Footer() {
                     </div>
                 </div>
 
-                <form className="footer-form" onSubmit={(e) => e.preventDefault()}>
-                    <h3>DEIXE SEU COMENTÁRIO</h3>
-                    <label>
-                        Seu nome
-                        <input className="footer-field" type="text" />
-                    </label>
-                    <label>
-                        Mensagem
-                        <textarea className="footer-field footer-textarea" rows={3} />
-                    </label>
-                    <Button
-                        variant="accent"
-                        href={`mailto:${EMAIL}?subject=Coment%C3%A1rio%20pelo%20site`}
-                        className="footer-send"
-                    >
-                        Enviar para o Mayk
-                    </Button>
-                </form>
+                <FormContato />
             </div>
 
             <div className="footer-legal">
