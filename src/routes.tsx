@@ -8,6 +8,7 @@ import { JogoDetalhe } from "./pages/JogoDetalhe";
 import { ConsoleDetalhe } from "./pages/ConsoleDetalhe";
 import { Diretores } from "./pages/Diretores";
 import { DiretorDetalhe } from "./pages/DiretorDetalhe";
+import { MinhaConta } from "./pages/MinhaConta";
 
 export const routes: RouteObject[] = [
     {
@@ -44,6 +45,10 @@ export const routes: RouteObject[] = [
             {
                 path: "/diretores/:slug",
                 element: <DiretorDetalhe />
+            },
+            {
+                path: "/minha-conta",
+                element: <MinhaConta />
             }
         ]
     }
