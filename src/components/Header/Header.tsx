@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { useTheme } from "../../hooks/useTheme";
 import { Button } from "../Button/Button";
 import { ContaModal } from "../Cadastro/ContaModal";
+import { useSessao } from "../Cadastro/useSessao";
 import { CarrinhoDrawer } from "../Carrinho/CarrinhoDrawer";
 import { IconeCarrinho } from "../Carrinho/IconeCarrinho";
 import { useCarrinho } from "../Carrinho/useCarrinho";
@@ -100,7 +101,6 @@ function SearchField() {
 
 export function Header() {
     const [menuOpen, setMenuOpen] = useState(false);
-    const [cadastroOpen, setCadastroOpen] = useState(false);
     const [carrinhoOpen, setCarrinhoOpen] = useState(false);
     const closeMenu = () => setMenuOpen(false);
     const { isDark, toggleTheme } = useTheme();
@@ -109,6 +109,7 @@ export function Header() {
     const links = isHome ? homeLinks : innerLinks;
     const themeLabel = isDark ? "Ativar modo claro" : "Ativar modo escuro";
     const { totalItens } = useCarrinho();
+    const { contaAberta, abrirConta, fecharConta } = useSessao();
     const carrinhoLabel =
         totalItens === 0 ? "Carrinho, vazio" : `Carrinho, ${totalItens} ${totalItens === 1 ? "item" : "itens"}`;
 
@@ -145,7 +146,7 @@ export function Header() {
                             className={styles.iconBtn}
                             aria-label="Conta"
                             aria-haspopup="dialog"
-                            onClick={() => setCadastroOpen(true)}
+                            onClick={abrirConta}
                         >
                             <PersonIcon />
                         </Button>
@@ -194,7 +195,7 @@ export function Header() {
                 )}
             </header>
 
-            <ContaModal open={cadastroOpen} onClose={() => setCadastroOpen(false)} />
+            <ContaModal open={contaAberta} onClose={fecharConta} />
             <CarrinhoDrawer open={carrinhoOpen} onClose={() => setCarrinhoOpen(false)} />
 
             {isHome && (

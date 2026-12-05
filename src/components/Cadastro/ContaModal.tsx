@@ -11,6 +11,7 @@ import {
     validarLogin,
 } from "./cadastro";
 import type { CampoCadastro, DadosCadastro, ErrosCadastro } from "./cadastro";
+import { primeiroNome, useSessao } from "./useSessao";
 import styles from "./ContaModal.module.css";
 
 type Props = {
@@ -105,6 +106,8 @@ export function ContaModal({ open, onClose }: Props) {
     const [erroGeral, setErroGeral] = useState("");
     const [status, setStatus] = useState<Status>("editando");
     const [mostrarSenha, setMostrarSenha] = useState(false);
+    const [nomeSucesso, setNomeSucesso] = useState("");
+    const { entrar } = useSessao();
 
     // Cada envio ganha um número; se o modal fechar ou trocar de modo no meio, a resposta antiga é ignorada.
     const tentativaRef = useRef(0);
@@ -147,6 +150,7 @@ export function ContaModal({ open, onClose }: Props) {
         setErroGeral("");
         setStatus("editando");
         setMostrarSenha(false);
+        setNomeSucesso("");
     }
 
     // Evento "close" nativo: dispara no Esc, no clique fora e no botão Fechar.
@@ -210,30 +214,25 @@ export function ContaModal({ open, onClose }: Props) {
         const tentativa = ++tentativaRef.current;
         setStatus("enviando");
         try {
-            if (modo === "entrar") {
-                await enviarLogin({ email, senha: dados.senha });
-            } else {
-                await enviarCadastro({ ...dados, nome: dados.nome.trim(), email });
-            }
+            const cliente =
+                modo === "entrar"
+                    ? await enviarLogin({ email, senha: dados.senha })
+                    : await enviarCadastro({ ...dados, nome: dados.nome.trim(), email });
             if (tentativa !== tentativaRef.current) return;
+            // Depois do cadastro a pessoa já fica logada.
+            entrar(cliente);
+            setNomeSucesso(primeiroNome(cliente.nome));
             setStatus("sucesso");
-        } catch {
+        } catch (err) {
             if (tentativa !== tentativaRef.current) return;
             setStatus("editando");
-            setErroGeral(
-                modo === "entrar"
-                    ? "Não foi possível entrar. Tente novamente."
-                    : "Não foi possível criar a conta. Tente novamente."
-            );
+            setErroGeral(err instanceof Error ? err.message : "Algo deu errado. Tente novamente.");
         }
     }
 
     const tituloId = `${idBase}-titulo`;
     const enviando = status === "enviando";
-    const mensagemSucesso =
-        modo === "entrar"
-            ? "Login realizado com sucesso!"
-            : `Conta criada com sucesso! Bem-vindo(a), ${dados.nome.trim()}.`;
+    const mensagemSucesso = modo === "entrar" ? `Boas-vindas, ${nomeSucesso}!` : `Conta criada, ${nomeSucesso}!`;
 
     return (
         <dialog

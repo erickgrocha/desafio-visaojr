@@ -3,6 +3,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import { Header } from "../components/Header/Header";
 import { Footer } from "../components/footer";
 import { CarrinhoProvider } from "../components/Carrinho/CarrinhoContext";
+import { SessaoProvider } from "../components/Cadastro/SessaoContext";
 
 export function HeaderLayout() {
     const { pathname, hash } = useLocation();
@@ -18,12 +19,14 @@ export function HeaderLayout() {
 
     // O carrinho envolve header e páginas: o contador e os botões dos cards leem o mesmo estado.
     return (
-        <CarrinhoProvider>
-            <Header />
-            <main>
-                <Outlet />
-            </main>
-            <Footer />
-        </CarrinhoProvider>
+        <SessaoProvider>
+            <CarrinhoProvider>
+                <Header />
+                <main>
+                    <Outlet />
+                </main>
+                <Footer />
+            </CarrinhoProvider>
+        </SessaoProvider>
     );
 }
