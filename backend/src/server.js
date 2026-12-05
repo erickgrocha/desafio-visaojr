@@ -1,6 +1,7 @@
 // Ponto de entrada do backend: cria o servidor Express e liga as rotas.
 import express from 'express'
 import { pool } from './db.js'
+import catalogo from './rotas/catalogo.js'
 
 const app = express()
 
@@ -13,6 +14,9 @@ app.get('/api/saude', async (req, res) => {
   const { rows } = await pool.query('SELECT NOW() AS agora')
   res.json({ ok: true, banco: rows[0].agora })
 })
+
+// Rotas de catálogo (jogos, consoles, diretores e busca), todas sob /api.
+app.use('/api', catalogo)
 
 // Middleware de erro: tem 4 parâmetros, por isso o Express sabe que é de erro.
 // No Express 5, um erro lançado dentro de uma rota async (ex.: SQL inválido,
