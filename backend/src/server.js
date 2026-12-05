@@ -3,6 +3,7 @@ import express from 'express'
 import { pool } from './db.js'
 import catalogo from './rotas/catalogo.js'
 import clientes from './rotas/clientes.js'
+import pedidos from './rotas/pedidos.js'
 
 const app = express()
 
@@ -19,6 +20,7 @@ app.get('/api/saude', async (req, res) => {
 // Rotas de catálogo (jogos, consoles, diretores e busca), todas sob /api.
 app.use('/api', catalogo)
 app.use('/api', clientes)
+app.use('/api', pedidos)
 
 // Middleware de erro: tem 4 parâmetros, por isso o Express sabe que é de erro.
 // No Express 5, um erro lançado dentro de uma rota async (ex.: SQL inválido,

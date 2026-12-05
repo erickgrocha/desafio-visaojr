@@ -86,4 +86,51 @@ router.post('/login', async (req, res) => {
   res.json({ id: cliente.id, nome: cliente.nome, email: cliente.email })
 })
 
+// GET /api/clientes/:id/pedidos — histórico de pedidos com os itens
+router.get('/clientes/:id/pedidos', async (req, res) => {
+  const clienteId = Number(req.params.id)
+  if (!Number.isInteger(clienteId) || clienteId < 1) {
+    return res.status(400).json({ erro: 'id inválido' })
+  }
+
+  const cliente = await pool.query('SELECT 1 FROM cliente WHERE id = $1', [clienteId])
+  if (cliente.rows.length === 0) {
+    return res.status(404).json({ erro: 'Cliente não encontrado' })
+  }
+
+  const pedidos = await pool.query(`
+    SELECT  pedido_id AS id,
+            data_pedido,
+            status,
+            valor_total::float8 AS valor_total
+    FROM    vw_pedido_total
+    WHERE   cliente_id = $1
+    ORDER BY data_pedido DESC, pedido_id DESC
+  `, [clienteId])
+
+  // Itens de TODOS os pedidos numa consulta só: ANY($1) recebe a lista de ids.
+  // LEFT JOIN plataforma porque item de console não tem plataforma.
+  const ids = pedidos.rows.map((p) => p.id)
+  const itens = await pool.query(`
+    SELECT  i.pedido_id,
+            pr.nome AS produto,
+            pl.nome AS plataforma,
+            i.quantidade,
+            i.valor_unitario::float8 AS valor_unitario
+    FROM    item_pedido i
+    JOIN    produto pr      ON pr.id = i.produto_id
+    LEFT JOIN plataforma pl ON pl.id = i.plataforma_id
+    WHERE   i.pedido_id = ANY($1::int[])
+    ORDER BY i.id
+  `, [ids])
+
+  const resposta = pedidos.rows.map((pedido) => ({
+    ...pedido,
+    itens: itens.rows
+      .filter((item) => item.pedido_id === pedido.id)
+      .map(({ pedido_id, ...item }) => item),
+  }))
+  res.json(resposta)
+})
+
 export default router
